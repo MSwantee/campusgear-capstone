@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusGear – IT Equipment & Lab Checkout Portal</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #1e293b; }
+    header { background: #1a365d; color: #fff; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    header span { font-size: 0.85rem; color: #93c5fd; display: block; }
+    nav button { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); color: #fff; padding: 0.55rem 1.1rem; border-radius: 6px; cursor: pointer; font-weight: 600; margin-left: 0.5rem; }
+    nav button.active { background: #2563eb; border-color: #60a5fa; }
+    .container { max-width: 1150px; margin: 1.5rem auto; padding: 0 1rem; }
+    .controls { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.5rem; align-items: center; }
+    input, select, textarea { padding: 0.6rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+    input[type="text"] { flex: 1; min-width: 220px; }
+    .pill { background: #fff; border: 1px solid #cbd5e1; padding: 0.5rem 0.95rem; border-radius: 999px; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+    .pill.active { background: #1a365d; color: #fff; border-color: #1a365d; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; }
+    .card { background: #fff; border-radius: 10px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; display: flex; flex-direction: column; justify-content: space-between; }
+    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .Available { background: #dcfce7; color: #166534; }
+    .Reserved { background: #fef3c7; color: #92400e; }
+    .CheckedOut { background: #dbeafe; color: #1e40af; }
+    .Maintenance { background: #fee2e2; color: #991b1b; }
+    .Overdue { background: #991b1b; color: #fff; margin-left: 0.4rem; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 0.6rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 600; width: 100%; margin-top: 1rem; }
+    .btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .btn-sm { padding: 0.35rem 0.65rem; font-size: 0.8rem; border-radius: 5px; border: none; cursor: pointer; font-weight: 600; margin-right: 0.35rem; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    th, td { padding: 0.85rem 1rem; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; }
+    th { background: #1a365d; color: #fff; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; align-items: center; justify-content: center; padding: 1rem; }
+    .modal { background: #fff; border-radius: 10px; max-width: 440px; width: 100%; padding: 1.5rem; }
+    .form-group { margin-bottom: 0.9rem; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; }
+    .form-group input { width: 100%; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>CampusGear <span>IT Equipment &amp; Lab Checkout Portal &bull; Built by Matthew Swantee</span></h1>
+    </div>
+    <nav>
+      <button id="tabStudent" class="active" onclick="switchView('student')">Student Catalog</button>
+      <button id="tabAdmin" onclick="switchView('admin')">Admin Portal</button>
+    </nav>
+  </header>
+
+  <div class="container">
+    <div id="studentView">
+      <div class="controls">
+        <input type="text" id="searchInput" placeholder="Search gear by name or serial ID..." oninput="renderCatalog()" />
+        <div id="categoryPills"></div>
+      </div>
+      <div class="grid" id="catalogGrid"></div>
+    </div>
+
+    <div id="adminView" class="hidden">
+      <h2>Active &amp; Pending Reservations</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Equipment</th>
+            <th>Student</th>
+            <th>Course</th>
+            <th>Pickup &rarr; Return</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminTableBody"></tbody>
+      </table>
+
+      <h2 style="margin-top:2rem;">Inventory Status &amp; Maintenance Log</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Serial ID</th>
+            <th>Item Name</th>
+            <th>Category</th>
+            <th>Current Status</th>
+            <th>Condition / Damage Notes</th>
+            <th>Quick Action</th>
+          </tr>
+        </thead>
+        <tbody id="inventoryTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="reserveModal">
+    <div class="modal">
+      <h3 id="modalTitle" style="margin-top:0;">Reserve Equipment</h3>
+      <form onsubmit="submitReservation(event)">
+        <input type="hidden" id="resEquipId" />
+        <div class="form-group">
+          <label>Student Full Name</label>
+          <input type="text" id="resName" required placeholder="e.g., Alex Morgan" />
+        </div>
+        <div class="form-group">
+          <label>College Email</label>
+          <input type="email" id="resEmail" required placeholder="alex.morgan@campus.edu" />
+        </div>
+        <div class="form-group">
+          <label>Course Code</label>
+          <input type="text" id="resCourse" required placeholder="e.g., INFT 2100" />
+        </div>
+        <div class="form-group">
+          <label>Pickup Date</label>
+          <input type="date" id="resPickup" required />
+        </div>
+        <div class="form-group">
+          <label>Return Date</label>
+          <input type="date" id="resReturn" required />
+        </div>
+        <div style="display:flex; gap:0.5rem; margin-top:1rem;">
+          <button type="submit" class="btn" style="margin:0;">Confirm Booking</button>
+          <button type="button" class="btn" style="margin:0; background:#64748b;" onclick="closeModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const defaultEquipment = [
+      { id: "EQ-101", name: "MacBook Pro 14" (M3)", category: "Laptops", status: "Available", notes: "Good condition" },
+      { id: "EQ-102", name: "Sony A6400 Mirrorless Camera", category: "Cameras", status: "Reserved", notes: "Includes 16-50mm lens" },
+      { id: "EQ-103", name: "Arduino Uno R4 Starter Kit", category: "Microcontrollers", status: "Available", notes: "All sensors verified" },
+      { id: "EQ-104", name: "Raspberry Pi 5 8GB Lab Kit", category: "Microcontrollers", status: "Available", notes: "Includes power supply & SD" },
+      { id: "EQ-105", name: "Wacom Intuos Pro Tablet", category: "Peripherals", status: "Available", notes: "Stylus & USB cable included" },
+      { id: "EQ-106", name: "Rode Wireless GO II Mic", category: "Audio", status: "Maintenance", notes: "Transmitter clip damaged" },
+      { id: "EQ-107", name: "Dell XPS 15 Developer Laptop", category: "Laptops", status: "Available", notes: "32GB RAM, Ubuntu/Win11" },
+      { id: "EQ-108", name: "Meta Quest 3 VR Headset", category: "VR/AR", status: "Available", notes: "2 controllers + charger" }
+    ];
+
+    const defaultReservations = [
+      { id: "RES-1", equipId: "EQ-102", equipName: "Sony A6400 Mirrorless Camera", student: "Jordan Lee", email: "j.lee@campus.edu", course: "COMM 2040", pickup: "2026-12-10", returnDate: "2026-12-14", status: "CheckedOut" }
+    ];
+
+    let equipment = JSON.parse(localStorage.getItem("cg_equip")) || defaultEquipment;
+    let reservations = JSON.parse(localStorage.getItem("cg_res")) || defaultReservations;
+    let selectedCategory = "All";
+
+    function saveState() {
+      localStorage.setItem("cg_equip", JSON.stringify(equipment));
+      localStorage.setItem("cg_res", JSON.stringify(reservations));
+    }
+
+    function switchView(view) {
+      document.getElementById("studentView").classList.toggle("hidden", view !== "student");
+      document.getElementById("adminView").classList.toggle("hidden", view !== "admin");
+      document.getElementById("tabStudent").classList.toggle("active", view === "student");
+      document.getElementById("tabAdmin").classList.toggle("active", view === "admin");
+      if (view === "student") renderCatalog();
+      else renderAdmin();
+    }
+
+    function renderCategories() {
+      const cats = ["All", ...new Set(equipment.map(e => e.category))];
+      document.getElementById("categoryPills").innerHTML = cats.map(c =>
+        `<button class="pill ${selectedCategory === c ? 'active' : ''}" onclick="setCategory('${c}')">${c}</button>`
+      ).join("");
+    }
+
+    function setCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const filtered = equipment.filter(e =>
+        (selectedCategory === "All" || e.category === selectedCategory) &&
+        (e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q))
+      );
+      document.getElementById("catalogGrid").innerHTML = filtered.map(item => `
+        <div class="card">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+              <small style="color:#64748b; font-weight:600;">${item.id} &bull; ${item.category}</small>
+              <span class="badge ${item.status}">${item.status}</span>
+            </div>
+            <h3 style="margin:0.3rem 0;">${item.name}</h3>
+            <p style="font-size:0.85rem; color:#475569; margin:0.4rem 0;">${item.notes}</p>
+          </div>
+          <button class="btn" ${item.status !== 'Available' ? 'disabled' : ''} onclick="openModal('${item.id}')">
+            ${item.status === 'Available' ? 'Reserve Equipment' : 'Unavailable'}
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function openModal(equipId) {
+      const item = equipment.find(e => e.id === equipId);
+      document.getElementById("resEquipId").value = item.id;
+      document.getElementById("modalTitle").innerText = "Reserve: " + item.name;
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("resPickup").value = today;
+      document.getElementById("resReturn").value = today;
+      document.getElementById("reserveModal").style.display = "flex";
+    }
+
+    function closeModal() {
+      document.getElementById("reserveModal").style.display = "none";
+    }
+
+    function submitReservation(e) {
+      e.preventDefault();
+      const equipId = document.getElementById("resEquipId").value;
+      const item = equipment.find(eq => eq.id === equipId);
+      if (!item || item.status !== "Available") return alert("Item is no longer available.");
+
+      const pickup = document.getElementById("resPickup").value;
+      const returnDate = document.getElementById("resReturn").value;
+      if (returnDate < pickup) return alert("Return date cannot be earlier than pickup date.");
+
+      reservations.unshift({
+        id: "RES-" + Date.now(),
+        equipId: item.id,
+        equipName: item.name,
+        student: document.getElementById("resName").value,
+        email: document.getElementById("resEmail").value,
+        course: document.getElementById("resCourse").value,
+        pickup,
+        returnDate,
+        status: "Reserved"
+      });
+      item.status = "Reserved";
+      saveState();
+      closeModal();
+      renderCatalog();
+    }
+
+    function renderAdmin() {
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("adminTableBody").innerHTML = reservations.map(r => {
+        const isOverdue = r.status !== "Returned" && r.returnDate < today;
+        return `
+          <tr>
+            <td><strong>${r.equipName}</strong><br><small>${r.equipId}</small></td>
+            <td>${r.student}<br><small>${r.email}</small></td>
+            <td>${r.course}</td>
+            <td>${r.pickup} &rarr; ${r.returnDate} ${isOverdue ? '<span class="badge Overdue">OVERDUE</span>' : ''}</td>
+            <td><span class="badge ${r.status}">${r.status}</span></td>
+            <td>
+              ${r.status === 'Reserved' ? `<button class="btn-sm btn-blue" onclick="updateRes('${r.id}', 'CheckedOut')">Check Out</button>` : ''}
+              ${r.status !== 'Returned' ? `
+                <button class="btn-sm btn-green" onclick="updateRes('${r.id}', 'Returned')">Mark Returned</button>
+                <button class="btn-sm btn-red" onclick="flagDamage('${r.id}')">Flag Damage</button>
+              ` : '<small style="color:#64748b;">Completed</small>'}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("inventoryTableBody").innerHTML = equipment.map(eq => `
+        <tr>
+          <td>${eq.id}</td>
+          <td><strong>${eq.name}</strong></td>
+          <td>${eq.category}</td>
+          <td><span class="badge ${eq.status}">${eq.status}</span></td>
+          <td>${eq.notes}</td>
+          <td>
+            ${eq.status === 'Maintenance' ? `<button class="btn-sm btn-green" onclick="markRepaired('${eq.id}')">Mark Repaired</button>` : '-'}
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function updateRes(resId, newStatus) {
+      const res = reservations.find(r => r.id === resId);
+      const eq = equipment.find(e => e.id === res.equipId);
+      res.status = newStatus;
+      if (newStatus === "CheckedOut") eq.status = "CheckedOut";
+      if (newStatus === "Returned") eq.status = "Available";
+      saveState();
+      renderAdmin();
+    }
+
+    function flagDamage(resId) {
+      const note = prompt("Enter damage or missing part description:");
+      if (!note) return;
+      const res = reservations.find(r => r.id === resId);
+      const eq = equipment.find(e => e.id === res.equipId);
+      res.status = "Returned";
+      eq.status = "Maintenance";
+      eq.notes = "DAMAGE LOG: " + note;
+      saveState();
+      renderAdmin();
+    }
+
+    function markRepaired(equipId) {
+      const eq = equipment.find(e => e.id === equipId);
+      eq.status = "Available";
+      eq.notes = "Inspected & ready for checkout";
+      saveState();
+      renderAdmin();
+    }
+
+    renderCategories();
+    renderCatalog();
+  </script>
+</body>
+</html>
